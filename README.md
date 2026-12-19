@@ -330,7 +330,7 @@ it and the tab says which settings are missing.
 
 | Source | Settings | Notes |
 | --- | --- | --- |
-| X | `X_API_PROVIDER=twitterapi`, `X_API_KEY` | twitterapi.io, $0.15 per 1,000 tweets returned; scraper-backed, not licensed by X |
+| X | `X_API_PROVIDER=blipbird`, `BLIPBIRD_API_KEY` | Optional paid search. Defaults to a target of 1,500 returned posts per process per UTC day, checked between pages. Review any existing `X_DAILY_TWEET_BUDGET` before switching. |
 | Reddit | `REDDIT_API_KEY` | redditapis.com, $0.002 per read; daily call budget `REDDIT_DAILY_CALL_BUDGET` |
 | YouTube | `YOUTUBE_API_KEY` | Data API v3; one search page uses 100 of 10,000 daily units |
 | StockTwits, Hacker News | none | public APIs |

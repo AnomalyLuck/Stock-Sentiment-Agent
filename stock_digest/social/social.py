@@ -278,7 +278,9 @@ SOURCE_LABELS = {
     "youtube": "YouTube", "seeking_alpha": "Seeking Alpha",
 }
 REQUIRED_SETTINGS = {
-    "x": "X_API_PROVIDER=twitterapi and X_API_KEY", "reddit": "REDDIT_API_KEY",
+    "x": "X_API_PROVIDER=blipbird and BLIPBIRD_API_KEY" if config.X_API_PROVIDER == "blipbird"
+         else "X_API_PROVIDER=twitterapi and X_API_KEY",
+    "reddit": "REDDIT_API_KEY",
     "youtube": "YOUTUBE_API_KEY",  # Seeking Alpha has no provider to configure yet
 }
 
@@ -289,9 +291,10 @@ def source_limits(name: str, returned: int) -> tuple[str, bool]:
     Built from the adapters' own constants so the text follows their configuration.
     """
     if name == "x":
+        provider = "Blipbird" if config.X_API_PROVIDER == "blipbird" else "twitterapi.io"
         text = (f"Top {x_source.X_DISPLAY_CAP} posts at most (no more than {x_source.X_MAX_PER_AUTHOR} per account), "
                 f"chosen by the branch's ranking from up to {config.X_MAX_PAGES} pages of X's Top search via "
-                f"twitterapi.io. Replies, reposts, non-English posts, accounts under {config.X_MIN_FOLLOWERS} "
+                f"{provider}. Replies, reposts, non-English posts, accounts under {config.X_MIN_FOLLOWERS} "
                 "followers, short posts, cashtag lists and promotions are excluded. "
                 f"Results are reused for {config.X_CACHE_TTL // 60} minutes to limit cost.")
         return text, returned >= x_source.X_DISPLAY_CAP

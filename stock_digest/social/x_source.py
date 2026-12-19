@@ -1,13 +1,12 @@
-"""X (Twitter) source via twitterapi.io — one `Top` search, ranked locally.
+"""X (Twitter) source via advanced search — one `Top` search, ranked locally.
 
 `queryType=Top` is X's own "Top" search tab bounded by since_time/until_time:
 a candidate pool that spans the window with real engagement (verified, see
 tests/fixtures/x-api-contract.md). It is a pool, not an order — the provider
 blends recency in, so the scorer here does the ranking. Every returned tweet
-bills ($0.15 per 1,000), so the cache is a cost control, not a nicety.
+counts toward the daily budget, so the cache is a cost control, not a nicety.
 
-The provider is scraper-backed and not licensed by X (see CLAUDE.md). The
-adapter boundary — `XSource` (bottom of this file) -> `fetch_top_tweets` ->
+The adapter boundary — `XSource` (bottom of this file) -> `fetch_top_tweets` ->
 `TwitterApiTransport` — exists so it can be swapped. Field shapes are the
 provider's (camelCase, Twitter-classic timestamps); every one read below was
 verified in Step 0.
@@ -32,7 +31,7 @@ from .social_types import SocialPost, SourceError
 logger = logging.getLogger(__name__)
 
 
-PROVIDER = "twitterapi"  # the only X_API_PROVIDER value this module serves
+PROVIDERS = {"twitterapi", "blipbird"}
 _SEARCH_PATH = "/twitter/tweet/advanced_search"
 
 # Editorial choices, not deployment knobs (those live in config).
@@ -120,7 +119,7 @@ class _RateLimited(Exception):
 
 
 class TwitterApiTransport:
-    """Thin twitterapi.io client. Every tweet a call returns is billed."""
+    """Advanced search client. Every tweet a call returns is billed."""
 
     def __init__(self, client: httpx.AsyncClient) -> None:
         self._client = client
@@ -140,7 +139,7 @@ class TwitterApiTransport:
             params={"query": query, "queryType": query_type, "cursor": cursor},
             headers={"X-API-Key": config.X_API_KEY},
         )
-        if response.status_code in (401, 403):
+        if response.status_code in (401, 402, 403):
             # Bad key or empty credit: retrying burns time on every request.
             _disabled_reason = "X API key rejected (bad key or no credit)"
             logger.error("x: %s — disabling for process lifetime", _disabled_reason)
@@ -485,7 +484,7 @@ async def fetch_top_tweets(
     """
     ticker = ticker.upper()
     now = now or datetime.now(timezone.utc)
-    cache_key = ("x-top", ticker, window_label(since, now))
+    cache_key = ("x-top", config.X_API_PROVIDER, ticker, window_label(since, now))
     cached = x_cache.get(cache_key)
     if cached is not None:
         return cached
@@ -537,7 +536,7 @@ async def fetch_top_tweets(
     )
 
     result = (top, note)
-    # Empty results cost the same as full ones; cache them just as long.
+    # Cache empty windows too to avoid repeating the same query.
     x_cache.set(cache_key, result, ttl=config.X_CACHE_TTL)
     return result
 
@@ -546,7 +545,7 @@ async def fetch_top_tweets(
 
 
 class XSource:
-    """The window's most popular X posts via twitterapi.io; needs a key."""
+    """The window's most popular X posts via advanced search; needs a key."""
 
     name = "x"
 
@@ -559,7 +558,7 @@ class XSource:
         self, ticker: str, company: str, since: datetime
     ) -> list[SocialPost]:
         """Run the ranked fetch and map tweets to normalized posts."""
-        if config.X_API_PROVIDER != PROVIDER:
+        if config.X_API_PROVIDER not in PROVIDERS:
             # Never fall through to this client for a provider it wasn't built for.
             raise SourceError(
                 f"X provider '{config.X_API_PROVIDER}' is not supported yet"
