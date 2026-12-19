@@ -16,7 +16,7 @@ NAMES = (
     "FINNHUB_API_KEY", "OPENAI_API_KEY", "OPENAI_VERIFY_MODEL", "SOCIAL_ALIAS_MODEL",
     "REDDIT_API_KEY", "REDDIT_API_BASE", "REDDIT_CACHE_TTL", "REDDIT_MEGATHREAD_CACHE_TTL",
     "REDDIT_MAX_SUBREDDITS_PER_QUERY", "REDDIT_MAX_COMMENT_TREES_PER_QUERY", "REDDIT_DAILY_CALL_BUDGET",
-    "X_API_PROVIDER", "X_API_KEY", "X_API_BASE", "X_MAX_PAGES", "X_DAILY_TWEET_BUDGET",
+    "X_API_PROVIDER", "X_API_KEY", "BLIPBIRD_API_KEY", "X_API_BASE", "X_MAX_PAGES", "X_DAILY_TWEET_BUDGET",
     "X_PAGE_INTERVAL_S", "X_MIN_FOLLOWERS", "X_CACHE_TTL",
     "YOUTUBE_API_KEY", "SEEKING_ALPHA_API_KEY",
 )
@@ -46,16 +46,20 @@ REDDIT_MEGATHREAD_CACHE_TTL: int = int(os.getenv("REDDIT_MEGATHREAD_CACHE_TTL", 
 REDDIT_MAX_SUBREDDITS_PER_QUERY: int = int(os.getenv("REDDIT_MAX_SUBREDDITS_PER_QUERY", "13"))
 REDDIT_MAX_COMMENT_TREES_PER_QUERY: int = int(os.getenv("REDDIT_MAX_COMMENT_TREES_PER_QUERY", "16"))
 REDDIT_DAILY_CALL_BUDGET: int = int(os.getenv("REDDIT_DAILY_CALL_BUDGET", "1000"))
-# X posts come from twitterapi.io ($0.15 per 1,000 tweets returned; every call
-# bills) — see Sentiment-Search tests/fixtures/x-api-contract.md. "twitterapi" is the only
-# supported provider value. Scraper-backed and not licensed by X.
+# Keep the selected credential paired with its provider. A previous custom
+# X_API_BASE must never receive a Blipbird key.
 X_API_PROVIDER: str = os.getenv("X_API_PROVIDER", "")
-X_API_KEY: str = os.getenv("X_API_KEY", "")
-X_API_BASE: str = os.getenv("X_API_BASE", "https://api.twitterapi.io")
-X_MAX_PAGES: int = int(os.getenv("X_MAX_PAGES", "2"))  # 20 tweets/page, $0.003/page
-# Counted in tweets returned (the billed unit); the default caps a runaway
-# loop at ~$0.45/day. The provider dashboard's balance is the real ceiling.
-X_DAILY_TWEET_BUDGET: int = int(os.getenv("X_DAILY_TWEET_BUDGET", "3000"))
+if X_API_PROVIDER == "blipbird":
+    X_API_KEY = os.getenv("BLIPBIRD_API_KEY", "").strip()
+    X_API_BASE = "https://api.blipbird.com"
+else:
+    X_API_KEY = os.getenv("X_API_KEY", "")
+    X_API_BASE = os.getenv("X_API_BASE", "https://api.twitterapi.io")
+X_MAX_PAGES: int = int(os.getenv("X_MAX_PAGES", "2"))
+# Keep the default daily target near $0.45 at $0.30/1k search results.
+# Count returned posts before filtering. A final page can exceed the target.
+_default_budget = "1500" if X_API_PROVIDER == "blipbird" else "3000"
+X_DAILY_TWEET_BUDGET: int = int(os.getenv("X_DAILY_TWEET_BUDGET", _default_budget))
 # Pause between sequential pages. 0 on paid credits; a free-tier key needs 5.5
 # (one request per 5 s) with X_MAX_PAGES=1 to fit the social source timeout.
 X_PAGE_INTERVAL_S: float = float(os.getenv("X_PAGE_INTERVAL_S", "0"))
